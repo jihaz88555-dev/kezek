@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кезек — клиент</title>
+<style>
+body{margin:0;background:#eef3f2;font-family:Roboto,Arial,sans-serif;color:#1c1f26}
+.w{max-width:520px;margin:0 auto}
+.hd{background:#0f766e;color:#fff;padding:20px 16px 24px;border-radius:0 0 26px 26px}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:26px;margin:4px 0 6px}
+.sub{margin:0;font-size:16px;opacity:.9}
+.lang{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:14px;padding:10px 16px;font-size:16px}
+.ct{padding:16px}
+.card{background:#fff;border:1px solid #dde5e3;border-radius:22px;padding:18px;margin-bottom:14px}
+.wh{display:flex;align-items:center;margin-bottom:4px}
+.bd{width:36px;height:36px;line-height:36px;text-align:center;background:#0f766e;color:#fff;border-radius:50%;font-weight:700;font-size:19px;margin-right:12px}
+.card h2{font-size:19px;margin:0}
+.t{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;background:#e6f4f2;color:#0b5a54;border-radius:14px;padding:14px;font-size:17px;margin-top:8px}
+.t span{font-size:24px;margin-left:10px}
+.b{display:block;width:100%;border:1px solid #d5d9e1;background:#fff;border-radius:16px;padding:15px 12px;font-size:17px;margin-top:14px;color:#1c1f26}
+.num{font-size:64px;font-weight:700;color:#0f766e;margin:6px 0}
+.mut{color:#5b6475}
+</style></head><body>
+<div class="w" id="app"></div>
+<script src="common.js"></script>
+<script>
+var STR = {
+ kk:{title:"Электронды кезек",ask:"Қандай мәселе бойынша келдіңіз?",your:"Сіздің нөміріңіз",ahead:"Алдыңызда",wait:"Шамамен күту",min:"мин",leave:"Кезектен шығу",now:"Сіздің кезегіңіз келді! Терезеге барыңыз.",done:"Қабылдау аяқталды. Рақмет!",skipped:"Сіздің кезегіңіз өтіп кетті. Қайта кезекке тұрыңыз.",err:"Қате. Қайталап көріңіз.",wt:"Күтіңіз..."},
+ ru:{title:"Электронная очередь",ask:"По каким вопросам вы пришли?",your:"Ваш номер",ahead:"Перед вами",wait:"Ожидание примерно",min:"мин",leave:"Выйти из очереди",now:"Ваша очередь! Подойдите к окошку.",done:"Приём завершён. Спасибо!",skipped:"Ваша очередь прошла. Встаньте в очередь заново.",err:"Ошибка. Попробуйте ещё раз.",wt:"Подождите..."}
+};
+var lang = localStorage.getItem("lang") || "kk", T = null, msg = "", busy = false;
+try { T = JSON.parse(localStorage.getItem("tk")); } catch (e) { T = null; }
+function $(i){ return document.getElementById(i); }
+function x(k){ return STR[lang][k]; }
+function nm(n){ return lang == "kk" ? n + "-терезе" : "Окошко " + n; }
+function tp(w,i){ return WINDOWS[w-1].topics[i][lang == "kk" ? 1 : 0]; }
+function sw(){ lang = lang == "kk" ? "ru" : "kk"; localStorage.setItem("lang", lang); poll(); show(window.last); }
+
+function show(info) {
+  window.last = info;
+  var s = '<div class="hd"><div class="top"><div><h1>' + x("title") + '</h1><p class="sub">' + (T ? "" : x("ask")) + '</p></div><button class="lang" onclick="sw()">' + (lang == "kk" ? "РУС" : "ҚАЗ") + '</button></div></div><div class="ct">';
+  if (!T) {
+    if (msg) s += '<div class="card"><b>' + msg + '</b></div>';
+    WINDOWS.forEach(function (W) {
+      s += '<div class="card"><div class="wh"><span class="bd">' + W.n + '</span><h2>' + nm(W.n) + '</h2></div>';
+      W.topics.forEach(function (t, i) {
+        s += '<button class="t" onclick="take(' + W.n + ',' + i + ',this)">' + t[lang == "kk" ? 1 : 0] + '<span>&rsaquo;</span></button>';
+      });
+      s += '</div>';
+    });
+  } else {
+    s += '<div class="card"><div class="mut">' + x("your") + '</div><div class="num">&#8470;' + T.n + '</div>';
+    s += '<div><b>' + nm(T.w) + '</b></div><div class="mut">' + tp(T.w, T.i) + '</div>';
+    if (info && info.now) s += '<h2 style="color:#0f766e;margin-top:14px">' + x("now") + '</h2>';
+    else if (info) s += '<p>' + x("ahead") + ': <b>' + info.ahead + '</b></p><p>' + x("wait") + ': <b>~' + (info.ahead * 5) + ' ' + x("min") + '</b></p>';
+    s += '<button class="b" onclick="leave()">' + x("leave") + '</button></div>';
+  }
+  $("app").innerHTML = s + '</div>';
+}
+
+function take(w, i, b) {
+  if (busy) return; busy = true;
+  if (b) { b.innerHTML = '&#8987; ' + x("wt"); b.style.opacity = '.6'; }
+  newTicket(w, WINDOWS[w-1].topics[i][0]).then(function (r) {
+    T = { id: r.id, n: r.number, w: w, i: i };
+    localStorage.setItem("tk", JSON.stringify(T)); msg = ""; busy = false; show(); poll();
+  }).catch(function () { busy = false; show(); alert(x("err")); });
+}
+
+function end(st) {
+  T = null; localStorage.removeItem("tk");
+  msg = st == "skipped" ? x("skipped") : (st == "cancelled" ? "" : x("done"));
+  show();
+}
+
+function leave() {
+  setStatus(T.id, "cancelled").then(function () { end("cancelled"); }).catch(function () { alert(x("err")); });
+}
+
+function poll() {
+  if (!T) return;
+  listTickets(T.w).then(function (a) {
+    var me = null, ahead = 0;
+    a.forEach(function (t) { if (t.id == T.id) me = t; });
+    if (!me || me.status == "done" || me.status == "skipped" || me.status == "cancelled") { end(me ? me.status : "done"); return; }
+    a.forEach(function (t) { if (t.number < me.number && (t.status == "waiting" || t.status == "serving")) ahead++; });
+    show({ now: me.status == "serving", ahead: ahead });
+  }).catch(function () {});
+}
+
+show(); poll(); setInterval(poll, 5000);
+</script></body></html>

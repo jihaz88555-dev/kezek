@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кезек — қызметкер</title>
+<style>
+body{margin:0;background:#f5f6f8;font-family:Roboto,Arial,sans-serif;color:#1c1f26}
+.w{max-width:560px;margin:0 auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:26px;margin:8px 0 14px}
+.lang{background:#fff;border:1px solid #e3e6ec;border-radius:16px;padding:12px 18px;font-size:16px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:22px;padding:20px;margin-bottom:14px}
+.mut{color:#5b6475}
+.big{font-size:56px;font-weight:700;color:#0f766e;margin:6px 0}
+.chip{display:inline-block;background:#e6f4f2;color:#0f766e;font-weight:700;border-radius:12px;padding:10px 14px;margin:4px 6px 0 0;font-size:18px}
+.b{display:block;width:100%;border:1px solid #d5d9e1;background:#fff;border-radius:16px;padding:17px 10px;font-size:18px;margin-top:10px;color:#1c1f26}
+.main{background:#0f766e;border-color:#0f766e;color:#fff;padding:20px 10px}
+.row{display:flex}.row .b{margin-right:8px}.row .b:last-child{margin-right:0}
+.on{background:#0f766e;color:#fff;border-color:#0f766e}
+</style></head><body>
+<div class="w" id="app"></div>
+<script src="common.js"></script>
+<script>
+var STR = {
+ kk:{title:"Қызметкер беті",wait:"Күтіп тұрғандар",now:"Қазір қабылдауда",next:"Келесі",fin:"Аяқтау",skip:"Өткізіп жіберу",test:"+ Жаңа клиент (тест)",empty:"Кезек бос. «Жаңа клиент (тест)» батырмасын басыңыз.",err:"Байланыс қатесі",win:"-терезе"},
+ ru:{title:"Страница сотрудника",wait:"Ожидают",now:"Сейчас принимается",next:"Следующий",fin:"Завершить",skip:"Пропустить",test:"+ Новый клиент (тест)",empty:"Очередь пуста. Нажмите «Новый клиент (тест)».",err:"Ошибка связи",win:" окошко"}
+};
+var lang = localStorage.getItem("lang") || "kk", w = parseInt(localStorage.getItem("sw") || "1", 10), data = [], busy = false, bad = false;
+function $(i){ return document.getElementById(i); }
+function x(k){ return STR[lang][k]; }
+function sw(){ lang = lang == "kk" ? "ru" : "kk"; localStorage.setItem("lang", lang); draw(); }
+function pick(n){ w = n; localStorage.setItem("sw", n); data = []; draw(); load(); }
+function split() {
+  var cur = null, wt = [];
+  data.forEach(function (t) { if (t.status == "serving") cur = t; else if (t.status == "waiting") wt.push(t); });
+  return { cur: cur, wt: wt };
+}
+function draw() {
+  var d = split(), s = '<div class="top"><h1>' + x("title") + '</h1><button class="lang" onclick="sw()">' + (lang == "kk" ? "РУС" : "ҚАЗ") + '</button></div>';
+  s += '<div class="row">';
+  for (var n = 1; n <= 3; n++) s += '<button class="b' + (n == w ? ' on' : '') + '" onclick="pick(' + n + ')">' + (lang == "kk" ? n + x("win") : n + x("win")) + '</button>';
+  s += '</div>';
+  if (bad) s += '<p style="color:#b42318">' + x("err") + '</p>';
+  s += '<div class="card"><div class="mut">' + x("wait") + '</div><div class="big">' + d.wt.length + '</div>';
+  d.wt.slice(0, 5).forEach(function (t) { s += '<span class="chip">№' + t.number + '</span>'; });
+  s += '</div><div class="card"><div class="mut">' + x("now") + '</div><div class="big">' + (d.cur ? '№' + d.cur.number : '—') + '</div>';
+  s += '<button class="b main" onclick="act(\'next\')">' + x("next") + '</button>';
+  s += '<div class="row"><button class="b" onclick="act(\'fin\')">' + x("fin") + '</button><button class="b" onclick="act(\'skip\')">' + x("skip") + '</button></div></div>';
+  if (!d.cur && !d.wt.length) s += '<p class="mut">' + x("empty") + '</p>';
+  s += '<button class="b" onclick="addTest()">' + x("test") + '</button>';
+  $("app").innerHTML = s;
+}
+function load() {
+  listTickets(w).then(function (a) { var ch = JSON.stringify(a) != JSON.stringify(data) || bad; data = a; bad = false; if (ch) draw(); }).catch(function () { if (!bad) { bad = true; draw(); } });
+}
+function act(k) {
+  if (busy) return;
+  var d = split(), p = Promise.resolve();
+  busy = true;
+  if (k == "next") {
+    if (d.cur) p = setStatus(d.cur.id, "done");
+    if (d.wt.length) p = p.then(function () { return setStatus(d.wt[0].id, "serving"); });
+  } else if (d.cur) {
+    p = setStatus(d.cur.id, k == "skip" ? "skipped" : "done");
+  }
+  p.then(function () { busy = false; load(); }).catch(function () { busy = false; bad = true; draw(); });
+}
+function addTest() {
+  newTicket(w, WINDOWS[w - 1].topics[0][0]).then(load).catch(function () { bad = true; draw(); });
+}
+draw(); load(); setInterval(load, 4000);
+</script></body></html>
