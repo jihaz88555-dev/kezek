@@ -25,11 +25,20 @@ h1{font-size:26px;margin:4px 0 6px}
 <script src="common.js"></script>
 <script>
 var STR = {
- kk:{title:"Электронды кезек",ask:"Қандай мәселе бойынша келдіңіз?",your:"Сіздің нөміріңіз",ahead:"Алдыңызда",wait:"Шамамен күту",min:"мин",leave:"Кезектен шығу",now:"Сіздің кезегіңіз келді! Терезеге барыңыз.",done:"Қабылдау аяқталды. Рақмет!",skipped:"Сіздің кезегіңіз өтіп кетті. Қайта кезекке тұрыңыз.",err:"Қате. Қайталап көріңіз.",wt:"Күтіңіз..."},
- ru:{title:"Электронная очередь",ask:"По каким вопросам вы пришли?",your:"Ваш номер",ahead:"Перед вами",wait:"Ожидание примерно",min:"мин",leave:"Выйти из очереди",now:"Ваша очередь! Подойдите к окошку.",done:"Приём завершён. Спасибо!",skipped:"Ваша очередь прошла. Встаньте в очередь заново.",err:"Ошибка. Попробуйте ещё раз.",wt:"Подождите..."}
+ kk:{title:"Электронды кезек",ask:"Қандай мәселе бойынша келдіңіз?",your:"Сіздің нөміріңіз",ahead:"Алдыңызда",wait:"Шамамен күту",min:"мин",leave:"Кезектен шығу",now:"Сіздің кезегіңіз келді! Терезеге барыңыз.",done:"Қабылдау аяқталды. Рақмет!",skipped:"Сіздің кезегіңіз өтіп кетті. Қайта кезекке тұрыңыз.",err:"Қате. Қайталап көріңіз.",wt:"Күтіңіз...",soon:"Кезегіңіз жақындады, дайын болыңыз."},
+ ru:{title:"Электронная очередь",ask:"По каким вопросам вы пришли?",your:"Ваш номер",ahead:"Перед вами",wait:"Ожидание примерно",min:"мин",leave:"Выйти из очереди",now:"Ваша очередь! Подойдите к окошку.",done:"Приём завершён. Спасибо!",skipped:"Ваша очередь прошла. Встаньте в очередь заново.",err:"Ошибка. Попробуйте ещё раз.",wt:"Подождите...",soon:"Скоро ваша очередь, будьте готовы."}
 };
 var lang = localStorage.getItem("lang") || "kk", T = null, msg = "", busy = false;
 try { T = JSON.parse(localStorage.getItem("tk")); } catch (e) { T = null; }
+var ctx = null, fl = {now: false, last: null}, blink = null, baseTitle = document.title;
+function unlock() { try { var A = window.AudioContext || window.webkitAudioContext; if (A) { if (!ctx) ctx = new A(); if (ctx.resume) ctx.resume(); } } catch (e) {} }
+function beep(n) { try { if (!ctx) return; for (var i = 0; i < n; i++) { var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.5; o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.25, t); o.start(t); o.stop(t + 0.3); } } catch (e) {} }
+function alertMe(kind) {
+  try { if (navigator.vibrate) navigator.vibrate(kind == "now" ? [400, 200, 400, 200, 800] : [300]); } catch (e) {}
+  beep(kind == "now" ? 3 : 1);
+  if (kind == "now" && !blink) { var on = false; blink = setInterval(function () { on = !on; document.title = on ? "!!! " + x("now") : baseTitle; }, 1000); }
+}
+function stopBlink() { if (blink) { clearInterval(blink); blink = null; document.title = baseTitle; } }
 function $(i){ return document.getElementById(i); }
 function x(k){ return STR[lang][k]; }
 function nm(n){ return lang == "kk" ? n + "-терезе" : "Окошко " + n; }
@@ -52,7 +61,7 @@ function show(info) {
     s += '<div class="card"><div class="mut">' + x("your") + '</div><div class="num">&#8470;' + T.n + '</div>';
     s += '<div><b>' + nm(T.w) + '</b></div><div class="mut">' + tp(T.w, T.i) + '</div>';
     if (info && info.now) s += '<h2 style="color:#0f766e;margin-top:14px">' + x("now") + '</h2>';
-    else if (info) s += '<p>' + x("ahead") + ': <b>' + info.ahead + '</b></p><p>' + x("wait") + ': <b>~' + (info.ahead * 5) + ' ' + x("min") + '</b></p>';
+    else if (info) s += '<p>' + x("ahead") + ': <b>' + info.ahead + '</b></p><p>' + x("wait") + ': <b>~' + (info.ahead * MIN_PER_PERSON) + ' ' + x("min") + '</b></p>' + (info.ahead <= 2 ? '<p style="color:#0f766e"><b>' + x("soon") + '</b></p>' : '');
     s += '<button class="b" onclick="leave()">' + x("leave") + '</button></div>';
   }
   $("app").innerHTML = s + '</div>';
@@ -63,12 +72,12 @@ function take(w, i, b) {
   if (b) { b.innerHTML = '&#8987; ' + x("wt"); b.style.opacity = '.6'; }
   newTicket(w, WINDOWS[w-1].topics[i][0]).then(function (r) {
     T = { id: r.id, n: r.number, w: w, i: i };
-    localStorage.setItem("tk", JSON.stringify(T)); msg = ""; busy = false; show(); poll();
+    unlock(); fl = {now: false, last: null}; localStorage.setItem("tk", JSON.stringify(T)); msg = ""; busy = false; show(); poll();
   }).catch(function () { busy = false; show(); alert(x("err")); });
 }
 
 function end(st) {
-  T = null; localStorage.removeItem("tk");
+  T = null; localStorage.removeItem("tk"); stopBlink(); fl = {now: false, last: null};
   msg = st == "skipped" ? x("skipped") : (st == "cancelled" ? "" : x("done"));
   show();
 }
@@ -84,7 +93,11 @@ function poll() {
     a.forEach(function (t) { if (t.id == T.id) me = t; });
     if (!me || me.status == "done" || me.status == "skipped" || me.status == "cancelled") { end(me ? me.status : "done"); return; }
     a.forEach(function (t) { if (t.number < me.number && (t.status == "waiting" || t.status == "serving")) ahead++; });
-    show({ now: me.status == "serving", ahead: ahead });
+    var nowF = me.status == "serving";
+    if (nowF && !fl.now) { fl.now = true; alertMe("now"); }
+    else if (!nowF && fl.last !== null && fl.last > 2 && ahead <= 2) alertMe("soon");
+    fl.last = ahead;
+    show({ now: nowF, ahead: ahead });
   }).catch(function () {});
 }
 

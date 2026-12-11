@@ -24,7 +24,7 @@ var STR = {
  kk:{title:"Қызметкер беті",wait:"Күтіп тұрғандар",now:"Қазір қабылдауда",next:"Келесі",fin:"Аяқтау",skip:"Өткізіп жіберу",test:"+ Жаңа клиент (тест)",empty:"Кезек бос. «Жаңа клиент (тест)» батырмасын басыңыз.",err:"Байланыс қатесі",win:"-терезе"},
  ru:{title:"Страница сотрудника",wait:"Ожидают",now:"Сейчас принимается",next:"Следующий",fin:"Завершить",skip:"Пропустить",test:"+ Новый клиент (тест)",empty:"Очередь пуста. Нажмите «Новый клиент (тест)».",err:"Ошибка связи",win:" окошко"}
 };
-var lang = localStorage.getItem("lang") || "kk", w = parseInt(localStorage.getItem("sw") || "1", 10), data = [], busy = false, bad = false;
+var lang = localStorage.getItem("lang") || "kk", m = location.search.match(/[?&]w=([1-3])/), locked = !!m, w = m ? parseInt(m[1], 10) : parseInt(localStorage.getItem("sw") || "1", 10), data = [], busy = false, bad = false;
 function $(i){ return document.getElementById(i); }
 function x(k){ return STR[lang][k]; }
 function sw(){ lang = lang == "kk" ? "ru" : "kk"; localStorage.setItem("lang", lang); draw(); }
@@ -35,10 +35,10 @@ function split() {
   return { cur: cur, wt: wt };
 }
 function draw() {
-  var d = split(), s = '<div class="top"><h1>' + x("title") + '</h1><button class="lang" onclick="sw()">' + (lang == "kk" ? "РУС" : "ҚАЗ") + '</button></div>';
-  s += '<div class="row">';
-  for (var n = 1; n <= 3; n++) s += '<button class="b' + (n == w ? ' on' : '') + '" onclick="pick(' + n + ')">' + (lang == "kk" ? n + x("win") : n + x("win")) + '</button>';
-  s += '</div>';
+  var d = split(), s = '<div class="top"><h1>' + x("title") + (locked ? ' · ' + w + x("win") : '') + '</h1><button class="lang" onclick="sw()">' + (lang == "kk" ? "РУС" : "ҚАЗ") + '</button></div>';
+  if (!locked) s += '<div class="row">';
+  if (!locked) for (var n = 1; n <= 3; n++) s += '<button class="b' + (n == w ? ' on' : '') + '" onclick="pick(' + n + ')">' + (lang == "kk" ? n + x("win") : n + x("win")) + '</button>';
+  if (!locked) s += '</div>';
   if (bad) s += '<p style="color:#b42318">' + x("err") + '</p>';
   s += '<div class="card"><div class="mut">' + x("wait") + '</div><div class="big">' + d.wt.length + '</div>';
   d.wt.slice(0, 5).forEach(function (t) { s += '<span class="chip">№' + t.number + '</span>'; });
