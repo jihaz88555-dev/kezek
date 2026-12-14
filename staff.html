@@ -61,7 +61,7 @@ function draw() {
 function doLogin() {
   var c = $("code").value;
   if (!c) return;
-  staffLogin(w, c).then(function () { logged = true; msg = ""; load(); }).catch(function () { msg = x("bad"); draw(); });
+  staffLogin(w, c).then(function () { logged = true; msg = ""; draw(); load(); }).catch(function () { msg = x("bad"); draw(); });
 }
 
 function load() {
@@ -119,6 +119,6 @@ function addTest() {
 }
 
 draw();
-if (w) sess().then(function () { logged = true; load(); }).catch(function () { logged = false; draw(); });
+if (w) sess().then(function () { logged = true; draw(); load(); }).catch(function () { logged = false; draw(); });
 setInterval(function () { if (logged && !busy) load(); }, 6000);
 </script></body></html>
