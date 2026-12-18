@@ -137,10 +137,14 @@ function newTicket(w, topic) {
   });
 }
 
-// Клиент отменяет свой талон
+// Клиент отменяет свой талон: статус талона и номер в списке ушедших меняются вместе
 function cancelTicket(id) {
-  return api("/tickets/" + id + "?updateMask.fieldPaths=status&updateMask.fieldPaths=doneAt",
-    { fields: { status: { stringValue: "cancelled" }, doneAt: { timestampValue: new Date().toISOString() } } }, "PATCH");
+  var p = id.split("_"), qd = DOCP + "/queue/" + p[0] + "_" + p[1];
+  return api(":commit", { writes: [
+    ticketWrite(id, "cancelled", "doneAt"),
+    { transform: { document: qd, fieldTransforms: [{ fieldPath: "gone",
+      appendMissingElements: { values: [{ integerValue: p[2] }] } }] } }
+  ] });
 }
 
 // ----- для страницы сотрудницы -----
