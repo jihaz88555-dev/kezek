@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Статистика очереди</title>
+<style>
+body{margin:0;background:#f5f6f8;font-family:Roboto,Arial,sans-serif;color:#1c1f26}
+.w{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:24px;margin:6px 0 10px}h2{font-size:18px;margin:0 0 10px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:18px;padding:16px;margin-bottom:12px}
+.mut{color:#5b6475;font-size:14px}
+.b{border:1px solid #d5d9e1;background:#fff;border-radius:12px;padding:10px 14px;font-size:16px;color:#1c1f26;cursor:pointer}
+.on{background:#0f766e;border-color:#0f766e;color:#fff}
+.row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.in{border:1px solid #d5d9e1;border-radius:12px;padding:10px;font-size:16px}
+.g{display:flex;flex-wrap:wrap;gap:8px}
+.k{flex:1 1 140px;background:#f5f6f8;border-radius:14px;padding:12px}
+.n{font-size:28px;font-weight:700;color:#0f766e}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{padding:7px 6px;border-bottom:1px solid #eceef2;text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;white-space:normal}
+th{color:#5b6475;font-weight:400;font-size:13px}
+.bar{background:#e6f4f2;border-radius:6px;height:10px;min-width:60px}.bar i{display:block;height:10px;background:#0f766e;border-radius:6px}
+.err{color:#b42318}
+</style></head><body>
+<div class="w" id="app"></div>
+<script src="common.js"></script>
+<script>
+SK = "kz_admin";
+var MON = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+var MN = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+var DN = ["вс","пн","вт","ср","чт","пт","сб"];
+var mode = "day", cur = today(), seq = 0, logged = false, msg = "";
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function p2(n){ return ("0" + n).slice(-2); }
+function pd(s){ var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function fd(d){ return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+function rng(){
+  var d = pd(cur), a, b;
+  if (mode == "day") { a = d; b = d; }
+  else if (mode == "week") { a = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6); }
+  else { a = new Date(d.getFullYear(), d.getMonth(), 1); b = new Date(d.getFullYear(), d.getMonth() + 1, 0); }
+  return [a, b];
+}
+function title(){
+  var r = rng(), a = r[0], b = r[1];
+  if (mode == "day") return DN[a.getDay()] + ", " + a.getDate() + " " + MON[a.getMonth()] + " " + a.getFullYear();
+  if (mode == "week") return a.getDate() + "." + p2(a.getMonth() + 1) + " – " + b.getDate() + "." + p2(b.getMonth() + 1) + "." + b.getFullYear();
+  return MN[a.getMonth()] + " " + a.getFullYear();
+}
+function move(k){
+  var d = pd(cur);
+  if (mode == "day") d.setDate(d.getDate() + k);
+  else if (mode == "week") d.setDate(d.getDate() + 7 * k);
+  else { d.setDate(1); d.setMonth(d.getMonth() + k); }
+  cur = fd(d); draw();
+}
+function setMode(m){ mode = m; draw(); }
+function setDate(v){ if (v) { cur = v; draw(); } }
+
+function draw(){
+  var s = '<div class="top"><h1>Статистика очереди</h1>' + (logged ? '<button class="b" onclick="logout()">Выйти</button>' : '') + '</div>';
+  if (!logged) {
+    s += '<div class="card"><p class="mut">Введите пароль администратора</p><input id="pw" type="password" class="in" style="width:100%;box-sizing:border-box" onkeydown="if(event.keyCode==13)doLogin()">';
+    if (msg) s += '<p class="err">' + msg + '</p>';
+    s += '<p><button class="b on" onclick="doLogin()">Войти</button></p></div>';
+    $("app").innerHTML = s; return;
+  }
+  s += '<div class="row">';
+  [["day","День"],["week","Неделя"],["month","Месяц"]].forEach(function (m) {
+    s += '<button class="b' + (mode == m[0] ? ' on' : '') + '" onclick="setMode(\'' + m[0] + '\')">' + m[1] + '</button>';
+  });
+  s += '</div><div class="row"><button class="b" onclick="move(-1)">&#9664;</button><input class="in" type="date" value="' + cur + '" onchange="setDate(this.value)"><button class="b" onclick="move(1)">&#9654;</button><b>' + title() + '</b></div><div id="res"><p class="mut">Загрузка...</p></div>';
+  $("app").innerHTML = s; load();
+}
+function doLogin(){
+  var c = $("pw").value; if (!c) return;
+  jpost("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + API_KEY,
+    { email: "admin@" + DOMAIN, password: c, returnSecureToken: true }).then(function (j) { saveSess(j); logged = true; msg = ""; draw(); })
+    .catch(function () { msg = "Неверный пароль"; draw(); });
+}
+function logout(){ try { localStorage.removeItem(SK); } catch (e) {} logged = false; draw(); }
+
+function ts(f){ return f && f.timestampValue ? Date.parse(f.timestampValue) : 0; }
+function load(){
+  var my = ++seq, r = rng();
+  function fl(op, v){ return { fieldFilter: { field: { fieldPath: "day" }, op: op, value: { stringValue: v } } }; }
+  var fields = ["window","day","topic","status","createdAt","calledAt","doneAt"].map(function (p) { return { fieldPath: p }; });
+  api(":runQuery", { structuredQuery: { from: [{ collectionId: "tickets" }], select: { fields: fields },
+    where: { compositeFilter: { op: "AND", filters: [fl("GREATER_THAN_OR_EQUAL", fd(r[0])), fl("LESS_THAN_OR_EQUAL", fd(r[1]))] } } } }
+  ).then(function (res) {
+    if (my != seq) return;
+    var list = [];
+    res.forEach(function (x) {
+      if (!x.document) return;
+      var f = x.document.fields || {};
+      list.push({ w: val(f.window), day: val(f.day), t: val(f.topic), st: val(f.status), c: ts(f.createdAt), a: ts(f.calledAt), d: ts(f.doneAt) });
+    });
+    render(list, r);
+  }).catch(function (e) {
+    if (my != seq) return;
+    if (e.message == "login") { logged = false; msg = "Войдите заново"; draw(); return; }
+    $("res").innerHTML = '<p class="err">' + (e.status == 403 ? 'Нет доступа: войдите под паролем администратора.' : 'Ошибка связи, обновите страницу.') + '</p>';
+  });
+}
+function agg(a){
+  var o = { n: 0, done: 0, skip: 0, canc: 0, open: 0, sv: 0, svn: 0, wt: 0, wtn: 0 };
+  a.forEach(function (t) {
+    o.n++;
+    if (t.st == "done") o.done++; else if (t.st == "skipped") o.skip++; else if (t.st == "cancelled") o.canc++; else o.open++;
+    if (t.st == "done" && t.a && t.d > t.a && t.d - t.a < 7200000) { o.sv += (t.d - t.a) / 60000; o.svn++; }
+    if (t.a && t.a > t.c && t.a - t.c < 36000000) { o.wt += (t.a - t.c) / 60000; o.wtn++; }
+  });
+  return o;
+}
+function mins(s, n){ return n ? Math.round(s / n) + " мин" : "—"; }
+function bar(v, m){ return '<div class="bar"><i style="width:' + (m ? Math.round(v * 100 / m) : 0) + '%"></i></div>'; }
+function card(l, v){ return '<div class="k"><div class="mut">' + l + '</div><div class="n">' + v + '</div></div>'; }
+function render(list, r){
+  var T = agg(list), s = '';
+  if (!T.n) { $("res").innerHTML = '<div class="card"><p class="mut">За этот период талонов не было.</p></div>'; return; }
+  s += '<div class="card"><div class="g">' + card("Взяли талон", T.n) + card("Обслужено", T.done) + card("Пропущено (не пришли)", T.skip) + card("Отменили сами", T.canc) + card("Остались в очереди / не закрыты", T.open) + card("Среднее ожидание", mins(T.wt, T.wtn)) + card("Средний приём", mins(T.sv, T.svn)) + '</div></div>';
+  s += '<div class="card"><h2>По окошкам</h2><div class="sc"><table><tr><th>Окошко</th><th>Всего</th><th>Обслужено</th><th>Пропущено</th><th>Отменили</th><th>Ср. приём</th></tr>';
+  [1, 2, 3].forEach(function (n) {
+    var o = agg(list.filter(function (t) { return t.w == n; }));
+    s += '<tr><td>Окошко ' + n + '</td><td>' + o.n + '</td><td>' + o.done + '</td><td>' + o.skip + '</td><td>' + o.canc + '</td><td>' + mins(o.sv, o.svn) + '</td></tr>';
+  });
+  s += '</table></div></div>';
+  var tm = {}, tl = [];
+  list.forEach(function (t) { var k = "Окошко " + t.w + " · " + t.t; if (!tm[k]) { tm[k] = 0; tl.push(k); } tm[k]++; });
+  tl.sort(function (a, b) { return tm[b] - tm[a]; });
+  s += '<div class="card"><h2>По вопросам</h2><div class="sc"><table>';
+  tl.forEach(function (k) { s += '<tr><td>' + esc(k) + '</td><td><b>' + tm[k] + '</b></td><td style="width:35%">' + bar(tm[k], tm[tl[0]]) + '</td></tr>'; });
+  s += '</table></div></div>';
+  if (mode != "day") {
+    var by = {}, max = 0, d = new Date(r[0].getTime());
+    list.forEach(function (t) { (by[t.day] = by[t.day] || []).push(t); });
+    s += '<div class="card"><h2>По дням</h2><div class="sc"><table><tr><th>День</th><th>Всего</th><th>Обсл.</th><th>Проп.</th><th>Отм.</th><th></th></tr>';
+    var rows = [];
+    while (d <= r[1]) { var k = fd(d), o = agg(by[k] || []); max = Math.max(max, o.n); rows.push([DN[d.getDay()] + " " + d.getDate() + "." + p2(d.getMonth() + 1), o]); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); }
+    rows.forEach(function (x) { var o = x[1]; s += '<tr><td>' + x[0] + '</td><td><b>' + o.n + '</b></td><td>' + o.done + '</td><td>' + o.skip + '</td><td>' + o.canc + '</td><td style="width:25%">' + bar(o.n, max) + '</td></tr>'; });
+    s += '</table></div></div>';
+  }
+  var hc = {}, hm = 0, hs = [];
+  list.forEach(function (t) { if (t.c) { var h = new Date(t.c).getHours(); hc[h] = (hc[h] || 0) + 1; hm = Math.max(hm, hc[h]); } });
+  for (var h = 0; h < 24; h++) if (hc[h]) hs.push(h);
+  if (hs.length) {
+    s += '<div class="card"><h2>Когда берут талоны (по часам)</h2><div class="sc"><table>';
+    hs.forEach(function (h) { s += '<tr><td>' + p2(h) + ':00–' + p2(h + 1) + ':00</td><td><b>' + hc[h] + '</b></td><td style="width:50%">' + bar(hc[h], hm) + '</td></tr>'; });
+    s += '</table></div></div>';
+  }
+  s += '<p class="mut">Ожидание — от получения талона до вызова. Приём — от вызова до завершения (если сотрудница забыла нажать кнопку, такие случаи свыше 2 часов не учитываются).</p>';
+  $("res").innerHTML = s;
+}
+sess().then(function () { logged = true; draw(); }).catch(function () { logged = false; draw(); });
+</script></body></html>

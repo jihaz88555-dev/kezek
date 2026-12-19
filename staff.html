@@ -22,8 +22,8 @@ h1{font-size:26px;margin:8px 0 14px}
 <script src="common.js"></script>
 <script>
 var STR = {
- kk:{title:"Қызметкер беті",wait:"Күтіп тұрғандар",now:"Қазір қабылдауда",next:"Келесі",fin:"Аяқтау",skip:"Өткізіп жіберу",test:"+ Жаңа клиент (тест)",empty:"Кезек бос.",err:"Байланыс қатесі",win:"-терезе",code:"Кодыңызды енгізіңіз",login:"Кіру",bad:"Код қате",pick:"Терезені таңдаңыз"},
- ru:{title:"Страница сотрудника",wait:"Ожидают",now:"Сейчас принимается",next:"Следующий",fin:"Завершить",skip:"Пропустить",test:"+ Новый клиент (тест)",empty:"Очередь пуста.",err:"Ошибка связи",win:" окошко",code:"Введите ваш код",login:"Войти",bad:"Неверный код",pick:"Выберите окошко"}
+ kk:{title:"Қызметкер беті",wait:"Күтіп тұрғандар",now:"Қазір қабылдауда",next:"Келесі",fin:"Аяқтау",skip:"Өткізіп жіберу",empty:"Кезек бос.",err:"Байланыс қатесі",win:"-терезе",code:"Кодыңызды енгізіңіз",login:"Кіру",bad:"Код қате",pick:"Терезені таңдаңыз"},
+ ru:{title:"Страница сотрудника",wait:"Ожидают",now:"Сейчас принимается",next:"Следующий",fin:"Завершить",skip:"Пропустить",empty:"Очередь пуста.",err:"Ошибка связи",win:" окошко",code:"Введите ваш код",login:"Войти",bad:"Неверный код",pick:"Выберите окошко"}
 };
 var m = location.search.match(/[?&]w=([1-3])/), w = m ? parseInt(m[1], 10) : 0;
 SK = "kz_s" + w;
@@ -52,7 +52,6 @@ function draw() {
     s += '<button class="b main" onclick="callNext()">' + x("next") + '</button>';
     s += '<div class="row"><button class="b" onclick="finish(\'done\')">' + x("fin") + '</button><button class="b" onclick="finish(\'skipped\')">' + x("skip") + '</button></div></div>';
     if (!st.serving && !wt.length) s += '<p class="mut">' + x("empty") + '</p>';
-    s += '<button class="b" onclick="addTest()">' + x("test") + '</button>';
   }
   $("app").innerHTML = s;
   if ($("code")) $("code").focus();
@@ -111,11 +110,6 @@ function callNext() {
     });
   }
   step(0).then(done).catch(fail);
-}
-
-function addTest() {
-  if (busy) return; busy = true;
-  newTicket(w, "ТЕСТ").then(done).catch(fail);
 }
 
 draw();
